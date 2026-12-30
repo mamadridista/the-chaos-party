@@ -1,0 +1,23 @@
+# .NET
+**/bin/
+**/obj/
+.vs/
+**/.vs/
+*.user
+*.suo
+backend/src/ChaosParty.Api/App_Data/*.key
+backend/src/ChaosParty.Api/App_Data/*.json
+appsettings.Production.json
+
+# Frontend / Node
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+frontend/.env.*.local
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

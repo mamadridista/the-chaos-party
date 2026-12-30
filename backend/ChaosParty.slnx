@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ChaosParty.Api/ChaosParty.Api.csproj" />
+    <Project Path="src/ChaosParty.Application/ChaosParty.Application.csproj" />
+    <Project Path="src/ChaosParty.Domain/ChaosParty.Domain.csproj" />
+    <Project Path="src/ChaosParty.Infrastructure/ChaosParty.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ChaosParty.Application.Tests/ChaosParty.Application.Tests.csproj" />
+    <Project Path="tests/ChaosParty.Domain.Tests/ChaosParty.Domain.Tests.csproj" />
+  </Folder>
+</Solution>

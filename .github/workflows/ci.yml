@@ -1,0 +1,86 @@
+name: Chaos Party CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  backend:
+    name: Backend Build, Test & PostgreSQL Migrations
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: chaosparty_ci
+          POSTGRES_USER: chaos_ci
+          POSTGRES_PASSWORD: chaos_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore Backend
+        run: dotnet restore backend/ChaosParty.slnx
+
+      - name: Build Backend (Release)
+        run: dotnet build backend/ChaosParty.slnx -c Release --no-restore
+
+      - name: Run Backend Tests (Release)
+        run: dotnet test backend/ChaosParty.slnx -c Release --no-build --verbosity normal
+
+      - name: Install EF Core Tool & Verify PostgreSQL Migrations
+        env:
+          ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=chaosparty_ci;Username=chaos_ci;Password=chaos_ci_password"
+          Auth__SigningKey: "ci-only-signing-key-minimum-32-bytes-long-0000"
+        run: |
+          dotnet tool install --global dotnet-ef --version 10.* || true
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          dotnet ef database update \
+            --project backend/src/ChaosParty.Infrastructure \
+            --startup-project backend/src/ChaosParty.Api \
+            --no-build \
+            --configuration Release
+
+  frontend:
+    name: Frontend Lint, Test & Production Build
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Unit Tests
+        run: npm test
+
+      - name: Build Production Bundle
+        run: npm run build
