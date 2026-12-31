@@ -28,13 +28,11 @@ export default function PhaseTimerBar({
     playerId,
     characterKey,
     timer,
-    isHost,
     isPaused,
     connState,
     isChatAllowed,
     unreadChatCount,
     onOpenChat,
-    onToggleTimers,
     onOpenRoleModal,
     onManualReconnect,
 }: Props) {
@@ -79,7 +77,7 @@ export default function PhaseTimerBar({
 
     if (!timer) return null;
 
-    const isUrgent = remainingSeconds !== null && remainingSeconds <= 10;
+    const isUrgent = remainingSeconds !== null && remainingSeconds <= 7;
     const duration = timer.durationSeconds ?? 1;
     const progressPct =
         remainingSeconds !== null
@@ -109,21 +107,21 @@ export default function PhaseTimerBar({
                 <div style={ { display: "flex", alignItems: "center", gap: 8, minWidth: 0 } }>
                     {
                         characterKey?(
-              <button
-                type = "button"
-                onClick = { onOpenRoleModal }
-                title = "کارت شخصیت و مأموریت من"
-                aria-label="نمایش کارت شخصیت و مأموریت من"
+                            <button
+                                type = "button"
+                                onClick = { onOpenRoleModal }
+                                title = "کارت شخصیت و مأموریت من"
+                                aria-label="نمایش کارت شخصیت و مأموریت من"
     style = {{ background: "none", border: "none", padding: 0, cursor: "pointer" }
 }
-              >
+                            >
     <CartoonAvatar characterId={ characterKey } size = { 38} mood = { mood } />
         </button>
-            ) : (
+                        ) : (
     <span className= "initial-avatar" style = {{ width: 34, height: 34, fontSize: 14 }}>
-                🎮
+                                🎮
 </span>
-            )}
+                        )}
 
 <div style={ { minWidth: 0 } }>
     <div style={ { fontSize: 13, fontWeight: 900 } }>
@@ -134,7 +132,7 @@ export default function PhaseTimerBar({
                 ? "⏱ آزاد"
                 : timer.deadlineUtc && remainingSeconds !== null
                     ? `⏱ ${remainingSeconds}s`
-                    : "منتظر میزبان"
+                    : "در حال آماده‌سازی..."
     }
         </div>
 {
@@ -145,24 +143,24 @@ export default function PhaseTimerBar({
 {
     connState === "disconnected" && onManualReconnect && (
         <button
-                      type="button"
+                                            type="button"
     className = "taunt-chip"
     style = {{ padding: "1px 6px", fontSize: 10 }
 }
 onClick = { onManualReconnect }
 aria-label="وصل شو (اتصال مجدد به سرور)"
     >
-                      🔄 وصل شو
+                                            🔄 وصل شو
     </button>
-                  )}
+                                    )}
 </div>
-              )}
+                            )}
 </div>
     </div>
 
     < div style = {{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
         <button
-              type="button"
+                            type="button"
 className = {`icon-btn ${!isChatAllowed ? "locked-chat" : ""}`}
 disabled = {!isChatAllowed}
 title = { isChatAllowed? "ری‌اکشن سریع": "کل‌کل در این فاز قفل است" }
@@ -171,8 +169,8 @@ onClick = {() => {
     soundEngine.playClick();
     setReactOpen((v) => !v);
 }}
-            >
-              🎭
+                        >
+                            🎭
 </button>
 
     < button
@@ -184,13 +182,13 @@ onClick = {() => {
     soundEngine.playClick();
     onOpenChat();
 }}
-            >
+                        >
 { isChatAllowed? "💬": "🔒" }
 {
     isChatAllowed && unreadChatCount > 0 && (
         <span className="unread-dot" > { unreadChatCount > 9 ? "9+" : unreadChatCount
 } </span>
-              )}
+                            )}
 </button>
 
     < button
@@ -204,39 +202,22 @@ onClick = {() => {
     setMuted(next);
     if (!next) soundEngine.playClick();
 }}
-            >
+                        >
 { muted? "🔇": "🔊" }
     </button>
-
-{
-    isHost && !isPaused && (
-        <button
-                type="button"
-    className = "icon-btn"
-    title = { timer.isEnabled ? "توقف تایمر" : "فعال‌سازی تایمر" }
-    aria-label={ timer.isEnabled ? "توقف تایمر خودکار" : "فعال‌سازی تایمر خودکار" }
-    onClick = {() => {
-        soundEngine.playClick();
-        onToggleTimers(!timer.isEnabled);
-    }
-}
-              >
-{ timer.isEnabled ? "⏸" : "▶" }
-    </button>
-            )}
-</div>
+    </div>
     </div>
 
 {
     !isPaused && timer.isEnabled && timer.deadlineUtc && remainingSeconds !== null && (
         <div className="hud-progress" >
             <div
-              className={ `hud-progress-fill ${isUrgent ? "urgent" : ""}` }
+                            className={ `hud-progress-fill ${isUrgent ? "urgent" : ""}` }
     style = {{ width: `${progressPct}%` }
 }
-            />
+                        />
     </div>
-        )}
+                )}
 
 {
     reactOpen && isChatAllowed && (
@@ -245,20 +226,20 @@ onClick = {() => {
 {
     QUICK_REACTIONS.map((e) => (
         <button
-                key= { e }
-                type = "button"
-                className = "icon-btn"
-                style = {{ fontSize: 18 }}
+                                key= { e }
+                                type = "button"
+                                className = "icon-btn"
+                                style = {{ fontSize: 18 }}
 disabled = { cooldown }
 aria-label={ `ارسال ری‌اکشن ${e}` }
 onClick = {() => fireReaction(e)}
-              >
+                            >
 { e }
     </button>
-            ))}
+                        ))}
 </div>
-        )}
+                )}
 </div>
     </div>
-  );
+    );
 }

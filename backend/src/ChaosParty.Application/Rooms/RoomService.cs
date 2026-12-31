@@ -170,6 +170,26 @@ public sealed class RoomService
         return dto;
     }
 
+    public async Task<RoomDto> ReturnToLobbyAsync(Guid roomId, Guid requestingPlayerId, CancellationToken cancellationToken = default)
+    {
+        var (dto, changed) = await _roomRepository.ExecuteInTransactionAsync(async ct =>
+        {
+            var room = await _roomRepository.GetByIdForUpdateAsync(roomId, ct)
+                ?? throw new DomainException("Room not found.");
+
+            var wasWaiting = room.Status == RoomStatus.Waiting;
+            room.ReturnToLobby(requestingPlayerId);
+            await _roomRepository.SaveChangesAsync(ct);
+
+            return (MapToDto(room), Changed: !wasWaiting);
+        }, cancellationToken);
+
+        if (changed)
+            await NotifyRoomUpdatedSafeAsync(dto, cancellationToken);
+
+        return dto;
+    }
+
     private async Task NotifyRoomUpdatedSafeAsync(RoomDto dto, CancellationToken cancellationToken)
     {
         try

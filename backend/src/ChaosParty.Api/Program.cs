@@ -78,6 +78,7 @@ builder.Services.AddScoped<IGameNotifier, SignalRGameNotifier>();
 builder.Services.AddScoped<RoomService>();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddHostedService<MatchPhaseTimerService>();
+builder.Services.AddHostedService<ChaosParty.Api.Telegram.TelegramBotService>();
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -211,7 +212,11 @@ app.UseCors("FrontendPolicy");
 app.UseRateLimiter();
 app.UseMiddleware<PlayerTokenMiddleware>();
 
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.MapControllers();
+app.MapFallbackToFile("index.html");
 app.MapHub<ChaosPartyHub>("/hubs/chaos-party");
 
 app.Run();

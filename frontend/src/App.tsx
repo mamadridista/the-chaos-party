@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+﻿import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import type * as signalR from "@microsoft/signalr";
 import AnimatedArenaBackdrop, { type ArenaTheme } from "./components/AnimatedArenaBackdrop";
 import ChaosRouletteModal from "./components/ChaosRouletteModal";
@@ -10,6 +10,7 @@ import GrandRevealView from "./components/GrandRevealView";
 import HomeScreen from "./components/HomeScreen";
 import { LiveTauntToasts } from "./components/LiveTauntOverlay";
 import { ChatDrawerModal } from "./components/MatchChatBox";
+import MatchHudDock from "./components/MatchHudDock";
 import MatchLeaderboardView from "./components/MatchLeaderboardView";
 import PartyArcadeView from "./components/PartyArcadeView";
 import PhaseTimerBar from "./components/PhaseTimerBar";
@@ -30,7 +31,6 @@ import { roomApi } from "./services/roomApi";
 import { createChaosHubConnection } from "./services/signalRClient";
 import { socialApi } from "./services/socialApi";
 import { whoWouldApi } from "./services/whoWouldApi";
-import QuickRulesButton from "./components/QuickRulesButton";
 import { useUserPreferences } from "./hooks/useUserPreferences";
 import type {
     ArcadePrivateStateDto,
@@ -220,6 +220,37 @@ export default function App() {
         setArcadePrivate(null);
     }, []);
 
+    const enterLobbyRoom = useCallback((updatedRoom: RoomDto) => {
+        safeRemoveStorage(LAST_MATCH_ID_KEY);
+        safeSetStorage(LAST_ROOM_ID_KEY, updatedRoom.id);
+        resetOverlays();
+        resetChat();
+        syncSeqRef.current += 1;
+        auxSyncSeqRef.current += 1;
+        resetChannelVersions(0);
+        activeMatchIdRef.current = null;
+        activeRoomCodeRef.current = updatedRoom.code;
+        lastRoundRef.current = 0;
+        lastBetrayalCountRef.current = 0;
+        victoryShownRef.current = false;
+        setError(null);
+        setMatchOverview(null);
+        setPhaseTimer(null);
+        setShowLeaderboard(false);
+        setEnteredGrandReveal(false);
+        clearMiniGameStates();
+        setSocialPublic(null);
+        setSocialPrivate(null);
+        setRolePrivate(null);
+        setGrandReveal(null);
+        setRoom(updatedRoom);
+        setSessionMeta({
+            roomId: updatedRoom.id,
+            roomCode: updatedRoom.code,
+            hostPlayerId: updatedRoom.hostPlayerId,
+        });
+    }, [clearMiniGameStates, resetChannelVersions, resetChat, resetOverlays]);
+
     const applyReconnectSnapshot = useCallback((snap: MatchReconnectSnapshotDto) => {
         safeSetStorage(LAST_MATCH_ID_KEY, snap.overview.matchId);
         safeRemoveStorage(LAST_ROOM_ID_KEY);
@@ -263,7 +294,6 @@ export default function App() {
         }
     }, [resetChannelVersions, setChatMessages]);
 
-    // TECH-01: بازیابی Match فعال از طریق HTTP در صورت از دست رفتن رویداد SignalR MatchStarted
     const recoverActiveMatchIfMissing = useCallback(
         async (pid: string, isCancelled?: () => boolean): Promise<boolean> => {
             if (!pid || activeMatchIdRef.current) return false;
@@ -347,7 +377,6 @@ export default function App() {
         });
     }, [acceptVersion]);
 
-    // Boot: authenticate + restore active Match OR Waiting Lobby
     useEffect(() => {
         let cancelled = false;
         async function bootstrap() {
@@ -429,7 +458,6 @@ export default function App() {
         return () => { cancelled = true; };
     }, [applyReconnectSnapshot]);
 
-    // Handle pagehide disconnect and foreground recovery
     useEffect(() => {
         if (!playerId) return;
 
@@ -481,6 +509,10 @@ export default function App() {
                     setRoom(null);
                     setSessionMeta(null);
                     safeRemoveStorage(LAST_ROOM_ID_KEY);
+                    return;
+                }
+                if (updatedRoom.status === 1 && activeMatchIdRef.current) {
+                    enterLobbyRoom(updatedRoom);
                     return;
                 }
                 setRoom(updatedRoom);
@@ -678,6 +710,7 @@ export default function App() {
         activeChannelCode,
         playerId,
         hubRestartSeq,
+        enterLobbyRoom,
         triggerCinematic,
         pushTaunt,
         receiveChatMessage,
@@ -734,6 +767,21 @@ export default function App() {
         setRoom(null);
     }
 
+    async function handleReturnToLobby() {
+        soundEngine.playClick();
+        const rId = sessionMeta?.roomId ?? matchOverview?.roomId;
+        if (!rId) {
+            resetToHome();
+            return;
+        }
+        try {
+            const updated = await roomApi.returnToLobby(rId);
+            enterLobbyRoom(updated);
+        } catch {
+            resetToHome();
+        }
+    }
+
     function handleAfterMiniGameRound() {
         soundEngine.playClick();
         setError(null);
@@ -749,7 +797,7 @@ export default function App() {
             setShowLeaderboard(true);
             return;
         }
-        resetToHome();
+        void handleReturnToLobby();
     }
 
     async function handleToggleAutoTimers(enabled: boolean) {
@@ -968,56 +1016,6 @@ onManualReconnect = { handleManualReconnect }
             )}
 
 {
-    matchOverview && (matchOverview.status !== 7 || grandReveal?.phase === 1) && (
-        <div
-                    className="app-shell"
-    style = {{
-        paddingTop: 0,
-            paddingBottom: 4,
-                display: "flex",
-                    flexDirection: "row",
-                        alignItems: "center",
-                            justifyContent: "space-between",
-                                gap: 6,
-                                    flexWrap: "wrap",
-                    }
-}
-                >
-    <div style={ { display: "flex", alignItems: "center", gap: 6 } }>
-        <QuickRulesButton miniGame={ matchOverview.currentMiniGame } />
-            < span style = {{ fontSize: 11, color: "var(--muted)" }}> قوانین سریع </span>
-                </div>
-                < div style = {{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <button
-                            type="button"
-className = "icon-btn"
-aria-pressed={ prefs.reducedMotion }
-aria-label="تغییر وضعیت انیمیشن‌ها"
-onClick = {() => {
-    soundEngine.playClick();
-    toggleReducedMotion();
-}}
-style = {{ fontSize: 11, padding: "4px 8px" }}
-                        >
-{ prefs.reducedMotion ? "⏸ انیمیشن خاموش" : "✨ انیمیشن روشن" }
-    </button>
-    < button
-type = "button"
-className = "icon-btn"
-aria-pressed={ prefs.lowEffects }
-aria-label="تغییر وضعیت افکت‌های پس‌زمینه"
-onClick = {() => {
-    soundEngine.playClick();
-    toggleLowEffects();
-}}
-style = {{ fontSize: 11, padding: "4px 8px" }}
-                        >
-{ prefs.lowEffects ? "🔋 افکت کم" : "🎨 افکت کامل" }
-    </button>
-    </div>
-    </div>
-            )}
-{
     error && (
         <div className="app-shell" style = {{ paddingBottom: 0 }
 }>
@@ -1045,68 +1043,48 @@ style = {{
     </div>
             )}
 
+<div className={ showDrawers && matchOverview ? "match-content-with-dock" : undefined }>
 { gameView }
+    </div>
 
 {
-    showDrawers && matchOverview && isMultiRound && (rolePrivate || socialPublic?.isEnabled) && (
-        <div className="app-shell" style = {{ paddingTop: 0 }
-}>
-    <div className={ rolePrivate && socialPublic?.isEnabled ? "dual-action-grid" : "stack-action" }>
-    { rolePrivate && (
-            <button
-                                className={ `btn ${drawerTab === "role" ? "btn-primary" : "btn-dark"}` }
-style = {{ fontSize: 12, padding: "10px 8px" }}
-onClick = {() => {
-    soundEngine.playClick();
-    setDrawerTab((t) => (t === "role" ? "none" : "role"));
-}}
-                            >
-{ drawerTab === "role"
-    ? "بستن ✖"
-    : `🎭 ${rolePrivate.characterNameFa} (${rolePrivate.usesRemaining})`}
-</button>
-                        )}
-
-{
-    socialPublic?.isEnabled && (
-        <button
-                                className={ `btn ${drawerTab === "social" ? "btn-primary" : "btn-dark"}` }
-    style = {{ fontSize: 12, padding: "10px 8px" }
+    showDrawers && matchOverview && (matchOverview.status !== 7 || grandReveal?.phase === 1) && (
+        <MatchHudDock
+                    drawerTab={ drawerTab }
+    setDrawerTab = { setDrawerTab }
+    miniGame = { matchOverview.currentMiniGame }
+    roleLabel = { rolePrivate?.characterNameFa }
+    roleUsesRemaining = { rolePrivate?.usesRemaining ?? 0
 }
-onClick = {() => {
-    soundEngine.playClick();
-    setDrawerTab((t) => (t === "social" ? "none" : "social"));
-}}
-                            >
-{ drawerTab === "social" ? "بستن ✖" : "🤝 اتحاد / کارت"}
-</button>
-                        )}
-</div>
-
-{
-    drawerTab === "role" && rolePrivate && (
-        <RoleAndMissionPanel
-                            playerId={ playerId }
-    players = { matchOverview.leaderboard }
-    roleState = { rolePrivate }
-    onRoleUpdated = {(u) => setRolePrivate(u)
+hasRole = { isMultiRound && Boolean(rolePrivate)}
+hasSocial = { isMultiRound && Boolean(socialPublic?.isEnabled)}
+roleContent = {
+    rolePrivate?(
+                            <RoleAndMissionPanel
+                                playerId = { playerId }
+                                players = { matchOverview.leaderboard }
+                                roleState = { rolePrivate }
+                                onRoleUpdated = {(u) => setRolePrivate(u)}
+                            />
+                        ) : null
+                    }
+socialContent = {
+    socialPublic?(
+                            <SocialPanel
+                                playerId = { playerId }
+                                isHost = { isHost }
+                                isMatchCompleted = { matchOverview.status === 7 }
+                                players = { matchOverview.leaderboard }
+                                publicState = { socialPublic }
+                                privateState = { socialPrivate }
+            />
+                        ): null
 }
-                        />
-                    )}
-
-{
-    drawerTab === "social" && socialPublic && (
-        <SocialPanel
-                            playerId={ playerId }
-    isHost = { isHost }
-    isMatchCompleted = { matchOverview.status === 7 }
-    players = { matchOverview.leaderboard }
-    publicState = { socialPublic }
-    privateState = { socialPrivate }
-        />
-                    )
-}
-</div>
+reducedMotion = { prefs.reducedMotion }
+lowEffects = { prefs.lowEffects }
+onToggleReducedMotion = { toggleReducedMotion }
+onToggleLowEffects = { toggleLowEffects }
+    />
             )}
 </>
     );
@@ -1119,7 +1097,7 @@ if (matchOverview && grandReveal && grandReveal.phase !== 0 && enteredGrandRevea
                 overview = { matchOverview }
                 grandReveal = { grandReveal }
                 rolePrivate = { rolePrivate }
-                onExitToHome = { resetToHome }
+                onExitToHome = { handleReturnToLobby }
         />,
         false
     );
@@ -1135,7 +1113,7 @@ if (matchOverview && showLeaderboard) {
                 socialPrivate = { socialPrivate }
                 rolePrivate = { rolePrivate }
                 onRoleUpdated = {(u) => setRolePrivate(u)}
-onExitToHome = { resetToHome }
+onExitToHome = { handleReturnToLobby }
     />,
     false
         );

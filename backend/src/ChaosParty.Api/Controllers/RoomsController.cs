@@ -66,6 +66,13 @@ public sealed class RoomsController : AuthenticatedControllerBase
         return await ExecuteSafeAsync(() => _roomService.LeaveRoomAsync(roomId, authPlayerId, cancellationToken));
     }
 
+    [HttpPost("{roomId:guid}/return-to-lobby")]
+    public async Task<ActionResult<RoomDto>> ReturnToLobby(Guid roomId, CancellationToken cancellationToken)
+    {
+        if (!TryResolvePlayerId(null, out var authPlayerId, out var err)) return err!;
+        return await ExecuteSafeAsync(() => _roomService.ReturnToLobbyAsync(roomId, authPlayerId, cancellationToken));
+    }
+
     [HttpPost("{roomId:guid}/ready")]
     public async Task<ActionResult<RoomDto>> SetReady(Guid roomId, [FromBody] SetReadyRequest request, CancellationToken cancellationToken)
     {

@@ -702,8 +702,8 @@ public sealed partial class MatchSessionService
         }
         if (session.GrandRevealPhase == GrandRevealPhase.RoleGuessing)
         {
-            session.PhaseDurationSeconds = 45;
-            session.PhaseDeadlineUtc = now.AddSeconds(45);
+            session.PhaseDurationSeconds = 75;
+            session.PhaseDeadlineUtc = now.AddSeconds(75);
             session.PhaseTimerLabel = "حدس نقش‌های مخفی (افشای بزرگ)";
             return;
         }
@@ -724,9 +724,13 @@ public sealed partial class MatchSessionService
             return;
         }
 
-        var adjusted = session.CurrentTwist == ShowTwistType.SpeedRound
-            ? Math.Max(7, (int)Math.Round(seconds.Value * 0.7))
+        var baseSeconds = session.ArcadeGame is not null && session.ActiveMiniGame != ActiveMiniGameType.HotPotato
+            ? Math.Max(14, (int)Math.Round(seconds.Value * 1.35))
             : seconds.Value;
+
+        var adjusted = session.CurrentTwist == ShowTwistType.SpeedRound
+            ? Math.Max(12, (int)Math.Round(baseSeconds * 0.8))
+            : baseSeconds;
 
         session.PhaseDurationSeconds = adjusted;
         session.PhaseDeadlineUtc = now.AddSeconds(adjusted);
@@ -742,27 +746,27 @@ public sealed partial class MatchSessionService
         {
             ActiveMiniGameType.FindTheSpy when session.FindTheSpy is not null => session.FindTheSpy.Phase switch
             {
-                FindTheSpyPhase.RoleReveal => (10, "مشاهده نقش‌ها"),
-                FindTheSpyPhase.ClueSubmission => (35, "ثبت سرنخ نوبتی"),
-                FindTheSpyPhase.DiscussionAndVoting => (80, "بحث و رأی‌گیری"),
-                FindTheSpyPhase.VotePreparation => (10, "آماده‌سازی رأی‌گیری"),
-                FindTheSpyPhase.RunoffVoting => (25, "رأی‌گیری دور دوم"),
-                FindTheSpyPhase.SpyGuess => (30, "حدس نهایی جاسوس"),
+                FindTheSpyPhase.RoleReveal => (18, "مشاهده نقش‌ها"),
+                FindTheSpyPhase.ClueSubmission => (45, "ثبت سرنخ نوبتی"),
+                FindTheSpyPhase.DiscussionAndVoting => (100, "بحث و رأی‌گیری"),
+                FindTheSpyPhase.VotePreparation => (15, "آماده‌سازی رأی‌گیری"),
+                FindTheSpyPhase.RunoffVoting => (35, "رأی‌گیری دور دوم"),
+                FindTheSpyPhase.SpyGuess => (40, "حدس نهایی جاسوس"),
                 _ => (null, null)
             },
             ActiveMiniGameType.FakeIt when session.FakeIt is not null => session.FakeIt.Phase switch
             {
-                FakeItPhase.QuestionReveal => (10, "خواندن سؤال"),
-                FakeItPhase.FakeSubmission => (40, "ثبت پاسخ جعلی"),
-                FakeItPhase.Voting => (28, "انتخاب پاسخ واقعی"),
-                FakeItPhase.QuestionResult => (10, "نمایش نتیجه سؤال"),
+                FakeItPhase.QuestionReveal => (16, "خواندن سؤال"),
+                FakeItPhase.FakeSubmission => (55, "ثبت پاسخ جعلی"),
+                FakeItPhase.Voting => (40, "انتخاب پاسخ واقعی"),
+                FakeItPhase.QuestionResult => (15, "نمایش نتیجه سؤال"),
                 _ => (null, null)
             },
             ActiveMiniGameType.WhoWould when session.WhoWould is not null => session.WhoWould.Phase switch
             {
-                WhoWouldPhase.QuestionReveal => (8, "خواندن سؤال"),
-                WhoWouldPhase.Selection => (25, "انتخاب بازیکن"),
-                WhoWouldPhase.QuestionResult => (10, "نمایش نتیجه سؤال"),
+                WhoWouldPhase.QuestionReveal => (14, "خواندن سؤال"),
+                WhoWouldPhase.Selection => (35, "انتخاب بازیکن"),
+                WhoWouldPhase.QuestionResult => (15, "نمایش نتیجه سؤال"),
                 _ => (null, null)
             },
             _ => (null, null)

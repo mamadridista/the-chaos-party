@@ -143,6 +143,24 @@ public class Room
         Status = RoomStatus.Completed;
     }
 
+    public void ReturnToLobby(Guid requestingPlayerId)
+    {
+        if (!_players.Any(p => p.Id == requestingPlayerId))
+            throw new DomainException("Player not found in this room.");
+
+        if (Status == RoomStatus.Cancelled)
+            throw new DomainException("Cancelled room cannot return to lobby.");
+
+        if (Status == RoomStatus.Waiting)
+            return;
+
+        Status = RoomStatus.Waiting;
+        foreach (var player in _players)
+        {
+            player.SetReady(false);
+        }
+    }
+
     public void Leave(Guid playerId)
     {
         EnsureWaiting();

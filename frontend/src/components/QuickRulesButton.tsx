@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { getMiniGameMeta } from "./MiniGameCatalog";
 import { soundEngine } from "./GameSoundEngine";
 import type { ActiveMiniGameType } from "../types/room";
@@ -47,8 +47,8 @@ export default function QuickRulesButton({ miniGame }: Props) {
 style = {{
     position: "fixed",
         inset: 0,
-            zIndex: 90,
-                background: "rgba(2, 6, 23, 0.78)",
+            zIndex: 120,
+                background: "rgba(2, 6, 23, 0.82)",
                     display: "flex",
                         alignItems: "center",
                             justifyContent: "center",
@@ -88,6 +88,7 @@ onClick = {() => setOpen(false)}
         < button
 type = "button"
 className = "btn btn-primary"
+style = {{ width: "100%" }}
 onClick = {() => setOpen(false)}
             >
     متوجه شدم ✓
